@@ -1,0 +1,168 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Shepard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap">
+<style>
+/* Layout: sheep standing in a pasture as the hero, then two ways to get it, then how it behaves */
+:root{--sky:#dcecf4;--grass:#a9cf87;--panel:#fffdfb;--ink:#35243a;--muted:#5f4d64;--red:#c0362c;--on-red:#fff;--gold:#f2b632;--code:#35243a;--code-ink:#f8eef0;
+--head:'Pixelify Sans',ui-monospace,monospace;--body:'Atkinson Hyperlegible',system-ui,sans-serif;--mono:ui-monospace,Consolas,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--sky:#221a2c;--grass:#34502f;--panel:#2f243a;--ink:#f6ecee;--muted:#cbbbd0;--red:#e8695c;--on-red:#221a2c;--code:#150f1c;color-scheme:dark}}
+:root[data-theme="dark"]{--sky:#221a2c;--grass:#34502f;--panel:#2f243a;--ink:#f6ecee;--muted:#cbbbd0;--red:#e8695c;--on-red:#221a2c;--code:#150f1c;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--sky);color:var(--ink);font:17px/1.55 var(--body)}
+.wrap{max-width:760px;margin:auto;padding-block:2rem;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--head);line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(3rem,12vw,5rem)}h2{font-size:1.7rem}h3{font-size:1.25rem}
+p{margin:0}
+header{text-align:center;display:flex;flex-direction:column;align-items:center;gap:.8rem}
+.lead{max-width:34ch;font-size:1.2rem}
+.bubble{background:var(--panel);border:3px solid var(--ink);padding:.6rem 1rem;min-height:3.4rem;display:flex;align-items:center;margin-top:.8rem;position:relative;font-family:var(--head);font-size:1.1rem}
+.bubble:after{content:"";position:absolute;left:calc(50% - 8px);bottom:-11px;width:16px;height:8px;background:var(--ink)}
+.sheep{background:none;border:0;padding:0;cursor:pointer}
+.sheep img{width:180px;image-rendering:pixelated;display:block}
+.sheep:hover img{transform:translateY(-4px)}
+.ground{height:18px;background:var(--grass);border-top:4px solid var(--ink);align-self:stretch;margin-top:-.8rem}
+.btn{display:inline-block;font:700 1.15rem var(--head);background:var(--red);color:var(--on-red);border:3px solid var(--ink);box-shadow:4px 4px 0 var(--ink);padding:.65rem 1.2rem;text-decoration:none;cursor:pointer}
+.btn:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+section{margin-top:2.8rem;display:flex;flex-direction:column;gap:1rem}
+.box{background:var(--panel);border:3px solid var(--ink);padding:1.2rem;display:flex;flex-direction:column;align-items:flex-start;gap:.8rem;min-width:0}
+.code{align-self:stretch;background:var(--code);color:var(--code-ink);padding:.8rem 1rem;overflow-x:auto;font:14px/1.7 var(--mono);margin:0}
+.copy{font:700 1rem var(--head);background:var(--gold);color:#35243a;border:2px solid var(--ink);padding:.35rem .9rem;cursor:pointer}
+.muted{color:var(--muted);font-size:.95rem}
+dl{margin:0;display:grid;grid-template-columns:minmax(7rem,auto) 1fr;gap:.8rem 1.2rem}
+dt{font:700 1.15rem var(--head);color:var(--red)}dd{margin:0}
+@media(max-width:480px){dl{grid-template-columns:1fr;gap:.2rem}dd{margin-bottom:.8rem}}
+.sheep{touch-action:none;position:relative;z-index:5;user-select:none}.sheep img{pointer-events:none;animation:breathe 3s ease-in-out infinite;transform-origin:bottom}
+@keyframes breathe{50%{transform:scaleY(.97)}}
+.sheep.hop img{animation:hop .35s ease-in-out 8}@keyframes hop{50%{transform:translateY(-28px) rotate(8deg)}}
+.sheep.sleep img{filter:brightness(.8);animation-duration:6s}
+.sheep.sleep:after{content:"Z z z";position:absolute;right:-30px;top:20px;font:700 1.4rem var(--head);color:var(--ink)}
+.ground{cursor:pointer;border-width:4px 0 0;padding:0;height:26px;font:20px var(--head);color:var(--ink);overflow:hidden;white-space:nowrap}
+.row{display:flex;flex-wrap:wrap;gap:.6rem}
+.copy[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.run{position:fixed;left:0;width:70px;image-rendering:pixelated;pointer-events:none;z-index:20;animation:run linear forwards}
+@keyframes run{from{transform:translateX(-90px)}50%{margin-bottom:30px}to{transform:translateX(105vw)}}
+body.disco{animation:disco 1.6s linear infinite}@keyframes disco{25%{background:#e9c9f0}50%{background:#c4ecd0}75%{background:#f7e3b0}}
+:root[data-theme="dark"] body.disco{animation-name:discod}@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) body.disco{animation-name:discod}}
+@keyframes discod{25%{background:#4a1f55}50%{background:#17463a}75%{background:#55401a}}
+ul{margin:0;padding-left:1.2rem}
+@media(prefers-reduced-motion:reduce){.sheep img,.sheep.hop img,body.disco{animation:none}.run{display:none}}
+</style>
+<main class="wrap">
+<header>
+<h1>Shepard</h1>
+<p class="lead">A desktop sheep for Windows that tidies your files, learns your habits and warns you about suspicious downloads.</p>
+<p class="muted">Windows 10 and 11. Works on your PC without needing the cloud. A working prototype.</p>
+<div class="bubble" id="say" aria-live="polite">Baa! Give me a click.</div>
+<button class="sheep" id="sheep" aria-label="Pet the sheep"><img src="data:image/png;base64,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" width="180" height="213" alt="Pixel art sheep with a red scarf and a gold bell"></button>
+<button class="ground" id="ground" aria-label="The grass"></button>
+<a class="btn" id="dl" target="_blank" rel="noopener">Download the portable zip</a>
+<p class="muted">Unzip it and run the app. To get a desktop icon, right-click the app file and choose Send to, then Desktop (on Windows 11, look under Show more options).</p>
+</header>
+<section>
+<h2>Try "Let me help"</h2>
+<div class="box">
+<p class="muted">A pretend demo with example files. Nothing on your computer is read or moved.</p>
+<p>Choose a Bell, the collar that sets how far the sheep is trusted.</p>
+<div class="row" id="bells"></div>
+<p id="bellText" class="muted"></p>
+<div class="bubble" id="task" aria-live="polite"></div>
+<div class="row" id="acts"></div>
+</div>
+</section>
+<section>
+<h2>What the sheep does</h2>
+<div class="box"><dl>
+<dt>Tidies</dt><dd>Moves files within folders you choose to watch. Every move is recorded and can be undone, and it never deletes.</dd>
+<dt>Learns</dt><dd>"Put it in…" teaches it where a kind of file goes. You can inspect, edit or forget anything it learned.</dd>
+<dt>Warns</dt><dd>Flags tricks such as invoice.pdf.exe. These are warnings, and it is not an antivirus.</dd>
+<dt>Checks up</dt><dd>Shows free space, what fills your watched folders and what starts with Windows.</dd>
+<dt>Lives</dt><dd>Wanders, naps, grazes and can be dragged around. It steps aside for fullscreen apps.</dd>
+<dt>Dances</dt><dd>Switch it on and it moves to your music. It never listens to the microphone.</dd>
+<dt>Remembers</dt><dd>Keeps its memory in a local database. It stores no file contents or passwords.</dd>
+</dl></div>
+</section>
+<section>
+<h2>Get the code</h2>
+<div class="box">
+<p>Built with C++20, Qt 6.8.3 (MinGW 64-bit), CMake and SQLite. You need Git and those tools to build it.</p>
+<pre class="code" id="cmd"></pre>
+<button class="copy" id="copy">Copy commands</button>
+<p class="muted">The last command lists the build presets. <a id="repo" target="_blank" rel="noopener" style="color:inherit">Open the repository</a></p>
+</div>
+</section>
+<section>
+<h2>Secrets in the pasture</h2>
+<div class="box">
+<p id="count" aria-live="polite"></p>
+<ul id="eggs"></ul>
+</div>
+</section>
+</main>
+<script>
+// Change this one line to your repository
+const REPO = "https://github.com/YOUR-USERNAME/shepard";
+const cmd = "git clone " + REPO + ".git\ncd " + REPO.split("/").pop() + "\ncmake --list-presets";
+const $ = id => document.getElementById(id);
+$("cmd").textContent = cmd;
+$("repo").href = REPO;
+$("dl").href = REPO + "/releases/latest";
+const say = t => $("say").textContent = t;
+const sheep = $("sheep");
+const eggs = {
+  dance:["Wool disco","Some sheep love attention. Lots of it."],
+  flock:["The flock","Say what a sheep says on your keyboard, or tap the name five times."],
+  throw:["Flying sheep","Pick it up and let go in a hurry."],
+  nap:["Sweet dreams","Leave everything alone for a while."],
+  grass:["Snack time","The ground looks tasty."],
+  disco:["Old gamer","Up up down down left right left right B A. Or type dance."]};
+let found = [];
+try { found = JSON.parse(localStorage.getItem("eggs") || "[]").filter(k => eggs[k]); } catch (e) {}
+function drawEggs(){
+  const n = Object.keys(eggs).length;
+  $("count").textContent = found.length === n ? "You found all " + n + ". Honorary shepherd!" : "Found " + found.length + " of " + n + ". Hints below.";
+  $("eggs").replaceChildren(...Object.entries(eggs).map(([k,v]) => { const li = document.createElement("li"); li.textContent = found.includes(k) ? "★ " + v[0] : v[1]; return li; }));
+}
+function find(k){ if(!found.includes(k)){ found.push(k); try { localStorage.setItem("eggs", JSON.stringify(found)); } catch(e){} drawEggs(); } }
+function hop(){ sheep.classList.remove("hop"); void sheep.offsetWidth; sheep.classList.add("hop"); setTimeout(() => sheep.classList.remove("hop"), 2900); }
+function flock(){ find("flock"); say("BAAA! The whole family is here."); for(let n=0;n<14;n++){ const f = sheep.querySelector("img").cloneNode(); f.alt=""; f.className="run"; f.style.bottom=Math.random()*60+"vh"; f.style.animationDuration=2.5+Math.random()*2+"s"; f.style.animationDelay=Math.random()+"s"; f.onanimationend=()=>f.remove(); document.body.append(f); } }
+let discoT;
+function disco(){ find("disco"); say("Disco sheep!"); document.body.classList.add("disco"); hop(); clearTimeout(discoT); discoT=setTimeout(()=>document.body.classList.remove("disco"),7000); }
+const lines = ["Baa! Nice to meet you.","I like a tidy folder.","That tickles my wool.","Is that a loose PDF I smell?","More pets, please."];
+let pets = 0;
+function pet(){ pets++; if(pets % 7 === 0){ find("dance"); say("Seven pets! Time to dance."); hop(); } else say(lines[(pets-1) % lines.length]); }
+let drag = null, moved = false;
+sheep.onpointerdown = e => { drag={x:e.clientX,y:e.clientY,t:Date.now()}; moved=false; sheep.setPointerCapture(e.pointerId); sheep.style.transition="none"; };
+sheep.onpointermove = e => { if(!drag) return; const x=e.clientX-drag.x, y=e.clientY-drag.y; if(Math.hypot(x,y)>3) moved=true; if(moved){ sheep.style.transform="translate("+x+"px,"+y+"px) rotate("+x/20+"deg)"; } };
+function drop(e){ if(!drag) return; const d=Math.hypot(e.clientX-drag.x,e.clientY-drag.y), quick=Date.now()-drag.t<450; drag=null; sheep.style.transition="transform .6s cubic-bezier(.3,1.8,.5,1)"; sheep.style.transform=""; if(moved){ if(d>120&&quick){ find("throw"); say("Wheee! Do that again."); } else say("Oof. Back on the grass."); } }
+sheep.onpointerup = drop; sheep.onpointercancel = drop;
+sheep.onclick = () => { if(moved){ moved=false; return; } pet(); };
+let bites=0;
+$("ground").onclick = () => { bites++; $("ground").textContent += " ✿"; if(bites>=5){ find("grass"); say("Munch munch. Delicious flowers."); $("ground").textContent=""; bites=0; } else say("Ooh, something is growing."); };
+let taps=0; document.querySelector("h1").onclick = () => { if(++taps%5===0) flock(); };
+let typed="", keys=[];
+const konami="ArrowUp,ArrowUp,ArrowDown,ArrowDown,ArrowLeft,ArrowRight,ArrowLeft,ArrowRight,b,a";
+addEventListener("keydown", e => { const k=e.key.length===1?e.key.toLowerCase():e.key; typed=(typed+k).slice(-8); keys=keys.concat(k).slice(-10); if(typed.endsWith("baa")){ typed=""; flock(); } else if(typed.endsWith("dance")||keys.join()===konami){ typed=""; keys=[]; disco(); } });
+let napT;
+function wake(){ if(sheep.classList.contains("sleep")){ sheep.classList.remove("sleep"); say("Huh? I was not asleep!"); } clearTimeout(napT); napT=setTimeout(()=>{ sheep.classList.add("sleep"); say("Zzz..."); find("nap"); },25000); }
+["pointermove","pointerdown","keydown","scroll"].forEach(n=>addEventListener(n,wake,{passive:true}));
+wake(); drawEggs();
+const bells=[["Observe","It only watches and reads file names."],["Suggest","It offers ideas and leaves the moving to you."],["Approve","It moves files after you say yes."],["Automate","It may act alone, only for patterns you allowed and that it has learned well."]];
+const tasks=[["invoice.pdf.exe looks like a trick.","Set aside","Moved to the review folder. You can undo that."],["3 PDFs in Downloads usually go to Documents.","Tidy","Tidied 3 files. Undo is in Activity."],["I don't know where report.docx goes.","Put it in…","Filed in Documents. I'll remember that."]];
+let bell=2, at=0;
+function button(label,fn){ const b=document.createElement("button"); b.className="copy"; b.textContent=label; b.onclick=fn; return b; }
+function drawBells(){ $("bells").replaceChildren(...bells.map((v,n)=>{ const b=button(v[0],()=>{bell=n;drawBells();drawTask();$("bells").children[n].focus();}); b.setAttribute("aria-pressed",n===bell); return b; })); $("bellText").textContent=bells[bell][1]; }
+function drawTask(){ const t=tasks[at]; if(!t){ $("task").textContent="All tidy! Want me to look again?"; $("acts").replaceChildren(button("Look again",()=>{at=0;drawTask();})); return; }
+  $("task").textContent=t[0];
+  const done=m=>{ $("task").textContent=m; $("acts").replaceChildren(button("Next",()=>{at++;drawTask();})); };
+  $("acts").replaceChildren(bell>=2 ? button(t[1],()=>done(t[2])) : button("Show me",()=>done("In the app, this opens the right page. Nothing moves.")), button("Not now",()=>{at++;drawTask();})); }
+drawBells(); drawTask();
+$("copy").onclick = () => {
+  const b = $("copy");
+  const fail = () => { getSelection().selectAllChildren($("cmd")); b.textContent = "Selected, now press Ctrl+C"; };
+  try { navigator.clipboard.writeText(cmd).then(() => b.textContent = "Copied", fail); } catch (e) { fail(); }
+};
+</script>
+
+</body></html>
