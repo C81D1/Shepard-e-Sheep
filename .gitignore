@@ -1,0 +1,41 @@
+# build outputs (includes build/audio, build/cmake and build/music test tracks)
+build/
+tools/snapshots/
+__pycache__/
+*.pyc
+
+# local databases
+*.sqlite
+*.sqlite3
+*.db
+*-journal
+*-wal
+*-shm
+
+# secrets
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+secrets/
+
+# logs (aqtinstall.log, test runs)
+*.log
+
+# Kiro handoff output (holds your learned patterns and folder names)
+handoff/
+esheep-handoff/
+
+# personal tool settings
+.vscode/
+.idea/
+opencode.json
+CMakeUserPresets.json
+*.user
+*.user.*
+
+# OS clutter
+Thumbs.db
+desktop.ini

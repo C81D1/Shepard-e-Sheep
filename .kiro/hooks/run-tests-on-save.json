@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Run tests on C++ save",
+      "trigger": "PostFileSave",
+      "description": "Builds build/cmake and runs every ctest suite (--timeout 60) when a C++ source, header or test file is saved. Log: build/cmake/last-test-run.log.",
+      "matcher": "(src|tests)[\\\\/].*\\.(cpp|h)$",
+      "action": {
+        "type": "command",
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/run_tests.ps1",
+        "timeout": 900
+      }
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+singleton Theme 1.0 Theme.qml
+SheepArt 1.0 SheepArt.qml
+SheepCharacter 1.0 SheepCharacter.qml
+MenuGlyph 1.0 MenuGlyph.qml
+PetalMenu 1.0 PetalMenu.qml
+SpeechBubble 1.0 SpeechBubble.qml
+PaperPanel 1.0 PaperPanel.qml
+NotebookTabs 1.0 NotebookTabs.qml
+PaperButton 1.0 PaperButton.qml
+PaperToggle 1.0 PaperToggle.qml
+StitchedSlider 1.0 StitchedSlider.qml
+PaperCard 1.0 PaperCard.qml
+HandoffView 1.0 HandoffView.qml
+PatternRuleEditor 1.0 PatternRuleEditor.qml
+ExpandableCard 1.0 ExpandableCard.qml
+LearningMap 1.0 LearningMap.qml

@@ -1,0 +1,31 @@
+# Qt Test unit tests for the core library. Run with ctest.
+# (The audio analyzer test is defined in the root CMakeLists.txt.)
+
+function(esheep_add_qt_test name source)
+    qt_add_executable(${name} ${source})
+    target_link_libraries(${name} PRIVATE eSheepCore Qt6::Test)
+    add_test(NAME ${name} COMMAND ${name})
+endfunction()
+
+esheep_add_qt_test(tst_uisettings core/tst_uisettings.cpp)
+esheep_add_qt_test(tst_viewmodels core/tst_viewmodels.cpp)
+
+# The real Backend (normally part of the app) against a temporary database.
+qt_add_executable(tst_backend core/tst_backend.cpp ${PROJECT_SOURCE_DIR}/src/Backend.cpp ${PROJECT_SOURCE_DIR}/src/Backend.h)
+target_include_directories(tst_backend PRIVATE ${PROJECT_SOURCE_DIR}/src)
+target_link_libraries(tst_backend PRIVATE eSheepCore Qt6::Test)
+add_test(NAME tst_backend COMMAND tst_backend)
+esheep_add_qt_test(tst_filescanner filesystem/tst_filescanner.cpp)
+esheep_add_qt_test(tst_duplicatedetector filesystem/tst_duplicatedetector.cpp)
+esheep_add_qt_test(tst_fileorganizer filesystem/tst_fileorganizer.cpp)
+esheep_add_qt_test(tst_database memory/tst_database.cpp)
+esheep_add_qt_test(tst_memory_tables memory/tst_memory_tables.cpp)
+esheep_add_qt_test(tst_migrations memory/tst_migrations.cpp)
+esheep_add_qt_test(tst_permissionpolicy security/tst_permissionpolicy.cpp)
+esheep_add_qt_test(tst_learning intelligence/tst_learning.cpp)
+esheep_add_qt_test(tst_ruleimport intelligence/tst_ruleimport.cpp)
+esheep_add_qt_test(tst_handoff core/tst_handoff.cpp)
+esheep_add_qt_test(tst_handoffdocs core/tst_handoffdocs.cpp)
+esheep_add_qt_test(tst_monitors system/tst_monitors.cpp)
+esheep_add_qt_test(tst_learninggraph intelligence/tst_learninggraph.cpp)
+esheep_add_qt_test(tst_helpoptions core/tst_helpoptions.cpp)

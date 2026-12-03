@@ -1,0 +1,45 @@
+{
+    "version": 6,
+    "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+    "configurePresets": [
+        {
+            "name": "windows",
+            "displayName": "Windows, Qt 6.8 MinGW 64-bit",
+            "description": "Builds into build/cmake with Qt's bundled MinGW and Ninja. If your Qt version folder differs, change ESHEEP_QT below, or override it in a CMakeUserPresets.json.",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/cmake",
+            "environment": {
+                "ESHEEP_QT": "C:/Qt/6.8.3/mingw_64",
+                "ESHEEP_QT_TOOLS": "C:/Qt/Tools",
+                "PATH": "$env{ESHEEP_QT}/bin;$env{ESHEEP_QT_TOOLS}/mingw1310_64/bin;$env{ESHEEP_QT_TOOLS}/Ninja;$penv{PATH}"
+            },
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "CMAKE_PREFIX_PATH": "$env{ESHEEP_QT}",
+                "CMAKE_CXX_COMPILER": "$env{ESHEEP_QT_TOOLS}/mingw1310_64/bin/g++.exe",
+                "CMAKE_MAKE_PROGRAM": "$env{ESHEEP_QT_TOOLS}/Ninja/ninja.exe"
+            }
+        },
+        {
+            "name": "windows-release",
+            "inherits": "windows",
+            "displayName": "Windows release (for tools/package_windows.ps1)",
+            "description": "Release build in build/cmake/release, used to make the portable package.",
+            "binaryDir": "${sourceDir}/build/cmake/release",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release"
+            }
+        }
+    ],
+    "buildPresets": [
+        { "name": "windows", "configurePreset": "windows" },
+        { "name": "windows-release", "configurePreset": "windows-release" }
+    ],
+    "testPresets": [
+        {
+            "name": "windows",
+            "configurePreset": "windows",
+            "output": { "outputOnFailure": true }
+        }
+    ]
+}
