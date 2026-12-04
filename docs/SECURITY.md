@@ -177,6 +177,13 @@ Requirements:
 
 Optional cloud functionality must not become a requirement for core desktop maintenance.
 
+**Asking Kiro for sorting rules (Intelligence page).** This is the one place the app sends anything off the computer, and only when the user presses "Ask Kiro".
+
+- It is refused while "Keep everything on this machine" is on (the default). The user must turn that off first.
+- What is sent is the handoff: file types, folder names (home shown as `~`), counts, scores and settings. Never file contents, never file names, never secret-looking settings.
+- The app starts the installed `kiro-cli` in headless mode with no tools allowed, so Kiro can only answer in text. It never installs or downloads anything. The prompt goes in on standard input.
+- Kiro's answer is only shown as plain text and parsed as data. Its rules go through the same strict check, practice run and approval as an imported file. Nothing is learned or moved until the user approves.
+- A run is stopped after three minutes and can be cancelled.
 ---
 
 ## 9. Security Development Principles

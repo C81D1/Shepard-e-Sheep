@@ -30,6 +30,17 @@ ask the user to run `esheep-handoff` again. Do not reconstruct it from memory.
   read. Report that. Do not say nothing was learned.
 - A pattern `verdict` of `observe` at `permission_level` `observe` is expected, not a finding.
 
+## Asking Kiro from inside the app
+
+The Intelligence page has an "Ask Kiro" button (`Backend::askKiro`, `src/core/KiroRunner.*`). It runs
+`kiro-cli chat --v3 --no-interactive` with the prompt on standard input and no tool trust flags, in a
+workspace folder next to the database that holds `.kiro/steering/esheep-rules.md`. That steering text
+and the prompt come from `HandoffDocs::rulesInstructions()`; it is the one source for both. The reply
+must end with `BEGIN RULES`, a rules JSON, and `END RULES`. The app saves that JSON and sends it
+through `RuleImport`, so Kiro's rules are checked, practised and approved like any imported file.
+If you change the rule format in `RuleImport`, change `HandoffDocs.cpp` too (the limits are filled in
+from `RuleImport`'s constants, but the wording is not).
+
 ## How to get a handoff
 
 The user runs this in a terminal. The tool is in the portable build next to `eSheepShepard.exe`.

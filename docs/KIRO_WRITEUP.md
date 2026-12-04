@@ -113,3 +113,8 @@
 - Handoff::buildJson carries the same facts as the Markdown (format version 1). The documents are text in HandoffDocs.cpp with their thresholds and versions filled from the code's own constants.
 - 	st_handoffdocs checks that the guide names every JSON field and the glossary every setting, level, verdict and gap kind. .kiro/steering/esheep-handoff.md tells Kiro how to read the folder.
 
+
+## Ask Kiro from the app
+- `KiroRunner` starts `kiro-cli chat --v3 --no-interactive` with the prompt on stdin and no trust flags, so a headless Kiro has no tools. It finds the CLI on PATH, never installs it, and shows install steps (the PowerShell line and the download page) when it is missing. A run times out after three minutes and can be cancelled.
+- `Backend::askKiro` is refused while `keep_local` is on. The prompt holds the handoff JSON, the guide and the glossary; Kiro's reply is split at `BEGIN RULES` / `END RULES`, saved as `kiro-rules.json`, and imported through the existing `RuleImport` check, practice run and approval.
+- `tst_kirorunner` (15 tests, with `fake_kiro` standing in for the CLI), four new `tst_backend` tests and `tools/kiro_check.py` cover the states, the plain-text display and the refusal paths. The real Kiro CLI was not run.

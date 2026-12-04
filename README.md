@@ -46,6 +46,55 @@ To regenerate these images, run `python tools/readme_shots.py` (needs PySide6 an
 
 ---
 
+## Use it with Kiro
+
+eSheep can hand what it has learned to [Kiro](https://kiro.dev) and get back sorting rules in plain
+words. This is optional. eSheep works fully without it.
+
+**You need Kiro CLI.** If you don't have it, download it from **<https://kiro.dev/downloads/>**
+(Windows 11; on Windows you can also run `irm 'https://cli.kiro.dev/install.ps1' | iex` in
+PowerShell). Then sign in once: open PowerShell, run `kiro-cli login`, and finish in the browser.
+If Kiro isn't installed, eSheep tells you this itself and links to the download page.
+
+### In the app (the easy way)
+
+1. Open Shepard (right-click the sheep). In **Settings**, turn **Keep everything on this machine**
+   off. It is on by default, and eSheep will not send anything to Kiro while it is on.
+2. Go to **Intelligence**, scroll to **Import sorting rules**, and press **Ask Kiro**.
+3. eSheep says "Kiro is opening now...", sends Kiro what it has learned, and shows Kiro's answer:
+   a short explanation and a list of suggested rules.
+4. eSheep tries each rule in a practice folder first. Press **Approve** to teach it the rules, or
+   **Cancel**. Nothing is learned and no file moves until you approve.
+
+### From a terminal
+
+```
+esheep-handoff --out handoff
+kiro-cli
+```
+
+Then ask Kiro: *"Read the eSheep handoff in the handoff folder."* `esheep-handoff.exe` is in
+the same folder as `eSheepShepard.exe` in the package built from source. It writes five files:
+
+| File | What it is |
+| --- | --- |
+| `kiro-handoff.json` | The data, for Kiro to read first. |
+| `kiro-handoff.md` | The same data, readable by people. |
+| `GUIDE.md` | How to read each field, the score formula and the verdict rules. |
+| `GLOSSARY.md` | What every term, setting and gap kind means. |
+| `KIRO_TASKS.md` | What Kiro should do with each finding, and the rules it must keep. |
+
+The steering file `.kiro/steering/esheep-handoff.md` tells Kiro how to read the folder.
+
+### What Kiro sees
+
+File types, folder names (your home folder is written as `~`), counts, scores and settings.
+**Never** file contents, file names or secrets. In the app, Kiro runs with no tools, so it can only
+answer in text, and its rules go through the same safety checks and your approval as any rules file.
+Details: `docs/SECURITY.md`, section 8.
+
+---
+
 ## Core Features
 
 ### Intelligent File Management
@@ -108,6 +157,7 @@ eSheep is designed around a local-first approach.
 - Sensitive actions require explicit permission.
 - Users can inspect and reset learned preferences.
 - No silent deletion or execution of files.
+- Asking Kiro for rules is optional and off until you turn off "Keep everything on this machine". It sends file types, folder names and counts, never file contents.
 
 ---
 
@@ -122,7 +172,7 @@ goal; this is what the code does today (details in `docs/PROJECT_STATUS.md`):
   put a loose file somewhere yourself ("Put it in…" on the Files page);
   learning from your answers ("Tidy", "Not there", Undo); importing JSON
   sorting rules after a practice run and your approval; keyword search; a
-  Markdown handoff for Kiro; free space, what fills your folders and the
+  Kiro handoff (the "Ask Kiro" button, and a command-line tool that writes the data and guides); free space, what fills your folders and the
   programs that start with Windows (read only), with a health score;
   warnings about programs disguised as documents or sitting in Downloads,
   which you can leave or set aside; a fresh check every 10 minutes; dancing
@@ -154,21 +204,7 @@ eSheep keeps its notes in `%APPDATA%\eSheep\eSheep Shepard\esheep.sqlite`.
 Deleting that file resets it. The Kiro handoff is written next to it as
 `kiro-handoff.md`.
 
-### Handing it to Kiro from a terminal
-
-`esheep-handoff.exe` sits next to the app. It reads the notes file and writes a
-folder Kiro can work from: `kiro-handoff.json` (the data), `kiro-handoff.md` (the
-same, for people), and `GUIDE.md`, `GLOSSARY.md` and `KIRO_TASKS.md`, which explain
-what every field means and what to do with each finding.
-
-```
-esheep-handoff --out handoff
-kiro-cli
-```
-
-Then ask Kiro to read the `handoff` folder. The steering file
-`.kiro/steering/esheep-handoff.md` tells it how. The handoff holds no file contents,
-no file names and no secrets, and your home folder is written as `~`.
+To hand your notes to Kiro, see **Use it with Kiro** above.
 
 ---
 

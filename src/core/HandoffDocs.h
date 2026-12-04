@@ -29,6 +29,20 @@ public:
     static QString glossary();
     static QString tasks();
 
+    // ---- asking Kiro for rules from inside the app ----
+    // The steering text, with the front matter Kiro needs to always load it.
+    // It is written to <workspace>/.kiro/steering/esheep-rules.md.
+    static QString rulesSteering();
+    // The same instructions without front matter.
+    static QString rulesInstructions();
+    // Writes the steering file into a workspace folder for Kiro to start in.
+    // Only that one file is created or replaced. Returns false on failure.
+    static bool writeWorkspace(const QString &workspaceFolder);
+    // One message for a headless Kiro: the instructions, the handoff JSON,
+    // the guide and the glossary. Holds no file contents and no secrets.
+    static QString rulesPrompt(const Database *db, PermissionLevel level, const QVariantMap &settings,
+                               const QString &home = {}, const QDateTime &now = {});
+
     // File names, in the order they are written.
     static QStringList fileNames();
 

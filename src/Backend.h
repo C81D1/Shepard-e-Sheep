@@ -15,6 +15,7 @@ namespace esheep {
 class BackgroundService;
 class Database;
 class FileWorker;
+class KiroRunner;
 }
 
 // Application backend for the eSheep desktop pet.
@@ -61,6 +62,10 @@ class Backend : public QObject
     // The last note from search, import, handoff or automation, for the
     // Intelligence page.
     Q_PROPERTY(QString learningMessage READ learningMessage NOTIFY importChanged)
+    // Asking Kiro CLI for sorting rules (core/KiroRunner):
+    // { state: "idle" | "starting" | "working" | "done" | "failed" | "notInstalled" | "blocked",
+    //   message, explanation, ruleCount, installCommand, installPage }
+    Q_PROPERTY(QVariantMap kiro READ kiro NOTIFY kiroChanged)
 
     // ---- security and system monitors (filled by each scan) ----
     // [{ id, path, name, reason, detail, severity, key }]
@@ -74,7 +79,8 @@ class Backend : public QObject
     // { freeText, usedText, usedFraction }; empty = not checked yet
     Q_PROPERTY(QVariantMap storage READ storage NOTIFY filesChanged)
     // ---- Home, built from the above and the database ----
-    Q_PROPERTY(QVariantList suggestions READ suggestions NOTIFY filesChanged) // [{ text, tone }]
+    // [{ text, tone, page }]: page is a Shepard page number, or -2 for the Notebook.
+    Q_PROPERTY(QVariantList suggestions READ suggestions NOTIFY filesChanged)
     Q_PROPERTY(QVariantList noticed READ noticed NOTIFY filesChanged)         // [string]
     Q_PROPERTY(QVariantList activitySummary READ activitySummary NOTIFY memoryChanged) // [string], last 24 hours
 
@@ -191,6 +197,16 @@ public:
     // Adds the checked rules as patterns (each starts at "ask").
     Q_INVOKABLE bool approveImport();
     Q_INVOKABLE void cancelImport();
+    // ---- asking Kiro ----
+    QVariantMap kiro() const { return m_kiroInfo; }
+    // Starts Kiro CLI (headless, no tools) with what I have learned and asks for
+    // sorting rules. Refused while "Keep everything on this machine" is on.
+    // Kiro's rules go through the same check, practice run and approval as an
+    // imported file; nothing is learned until approveImport().
+    Q_INVOKABLE bool askKiro();
+    Q_INVOKABLE void cancelKiro();
+    // For tests: run this program instead of looking for kiro-cli on PATH.
+    void setKiroProgram(const QString &path);
     // Writes the Markdown handoff next to the database. Returns its path, or
     // an empty string on failure.
     Q_INVOKABLE QString writeHandoff();
@@ -215,6 +231,7 @@ signals:
     void settingsChanged();
     void filesChanged();
     void importChanged();
+    void kiroChanged();
     // Something the sheep should say in a speech bubble. kind is one of the
     // bubble kinds ("info", "happy", "curious", "concerned"). Not emitted
     // while speech bubbles are turned off.
@@ -235,6 +252,9 @@ private:
     void onMovesFinished(const QVariantMap &result);
     void onUndoFinished(const QVariantMap &result);
     void onImportChecked(const QVariantMap &result);
+    void onKiroStateChanged();
+    void onKiroFinished(bool ok);
+    void setKiro(const QString &state, const QString &message, const QString &explanation = {}, int ruleCount = 0);
     bool databaseReady() const;
     void say(const QString &text, const QString &kind);
     void updateHome();
@@ -282,4 +302,7 @@ private:
     QVariantMap m_pendingImport{{QStringLiteral("state"), QStringLiteral("none")}};
     QVariantList m_pendingRules; // checked rules waiting for approval
     QString m_learningMessage;
+    esheep::KiroRunner *m_kiro = nullptr;
+    bool m_importFromKiro = false; // the pending import is Kiro's suggestion
+    QVariantMap m_kiroInfo{{QStringLiteral("state"), QStringLiteral("idle")}};
 };

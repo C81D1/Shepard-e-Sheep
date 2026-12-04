@@ -42,6 +42,11 @@ private slots:
     void editingAPatternRule();
     void learningGraphFollowsTheDatabase();
     void helpOptionsRankWhatTheScanFound();
+    void kiroIsBlockedWhileKeepLocalIsOn();
+    void kiroNotInstalledShowsHowToInstall();
+    void kiroRulesStillNeedApproval();
+    void kiroFailuresChangeNothing();
+    void cleanup();
 
 private:
     QTemporaryDir m_dir;
@@ -569,6 +574,15 @@ void BackendTest::monitorsFillTheSystemAndSecurityPages()
     QVERIFY(!be.statusRows().isEmpty());
     QVERIFY(!be.noticed().isEmpty());
     QVERIFY(!be.suggestions().isEmpty());
+    // Every suggestion says where "Let me help" goes: Security is page 4 and
+    // the flagged-file suggestion is the one that was just added.
+    bool toSecurity = false;
+    for (const QVariant &s : be.suggestions()) {
+        QVERIFY2(s.toMap().contains("page"), qPrintable(s.toMap().value("text").toString()));
+        toSecurity = toSecurity || (s.toMap().value("text").toString() == QLatin1String("Have a look at Security.")
+                                    && s.toMap().value("page").toInt() == 4);
+    }
+    QVERIFY(toSecurity);
     int trickIndex = -1, setupIndex = -1;
     for (int i = 0; i < be.flaggedItems().size(); ++i) {
         const QString name = be.flaggedItems().at(i).toMap().value("name").toString();
@@ -820,6 +834,139 @@ void BackendTest::refusesBadWatchedFolders()
     QVERIFY(!b.addWatchedFolder(m_dir.filePath(QStringLiteral("does-not-exist"))));
     QVERIFY(!b.filesMessage().isEmpty());
     QVERIFY(b.watchedFolders().isEmpty());
+}
+
+void BackendTest::cleanup()
+{
+    qunsetenv("FAKE_KIRO_MODE");
+    qunsetenv("FAKE_KIRO_LOG");
+}
+
+void BackendTest::kiroIsBlockedWhileKeepLocalIsOn()
+{
+    const QString called = m_dir.filePath(QStringLiteral("kiro-called.log"));
+    qputenv("FAKE_KIRO_LOG", called.toUtf8());
+    Database db(QStringLiteral("be_kiro_local"));
+    QVERIFY(db.open(path()));
+    Backend b(&db);
+    b.setKiroProgram(QStringLiteral(FAKE_KIRO_PATH));
+    QCOMPARE(b.kiro().value("state").toString(), QStringLiteral("idle"));
+    QVERIFY(b.settings().value("keep_local").toBool()); // the default
+    QSignalSpy changed(&b, &Backend::kiroChanged);
+    QVERIFY(!b.askKiro());
+    QCOMPARE(b.kiro().value("state").toString(), QStringLiteral("blocked"));
+    QVERIFY(b.kiro().value("message").toString().contains(QStringLiteral("Keep everything on this machine")));
+    QVERIFY(!changed.isEmpty());
+    QTest::qWait(200);
+    QVERIFY(!QFileInfo::exists(called)); // Kiro was never started
+}
+
+void BackendTest::kiroNotInstalledShowsHowToInstall()
+{
+    Database db(QStringLiteral("be_kiro_missing"));
+    QVERIFY(db.open(path()));
+    Backend b(&db);
+    QVERIFY(b.setSetting(QStringLiteral("keep_local"), false));
+    b.setKiroProgram(m_dir.filePath(QStringLiteral("no-such-kiro-cli.exe")));
+    QVERIFY(!b.askKiro());
+    const QVariantMap k = b.kiro();
+    QCOMPARE(k.value("state").toString(), QStringLiteral("notInstalled"));
+    QVERIFY(k.value("message").toString().contains(QStringLiteral("isn't installed")));
+    QVERIFY(k.value("message").toString().contains(QStringLiteral("cli.kiro.dev/install.ps1")));
+    QCOMPARE(k.value("installCommand").toString(), QStringLiteral("irm 'https://cli.kiro.dev/install.ps1' | iex"));
+    QCOMPARE(k.value("installPage").toString(), QStringLiteral("https://kiro.dev/downloads/"));
+}
+
+void BackendTest::kiroRulesStillNeedApproval()
+{
+    const QString root = folder(QStringLiteral("kiro"));
+    const QString loose = fstest::write(root + QStringLiteral("/b.pdf"), "pdf");
+    const QString called = m_dir.filePath(QStringLiteral("kiro-ok.log"));
+    qputenv("FAKE_KIRO_LOG", called.toUtf8());
+    qputenv("FAKE_KIRO_MODE", "ok");
+    Database db(QStringLiteral("be_kiro_ok"));
+    QVERIFY(db.open(path()));
+    Backend b(&db);
+    QVERIFY(b.setCharm(QStringLiteral("approve")));
+    QVERIFY(b.addWatchedFolder(root));
+    QVERIFY(waitIdle(b));
+    QVERIFY(b.setSetting(QStringLiteral("keep_local"), false));
+    b.setKiroProgram(QStringLiteral(FAKE_KIRO_PATH));
+
+    QStringList seen;
+    connect(&b, &Backend::kiroChanged, this, [&]() { seen << b.kiro().value("state").toString(); });
+    QVERIFY(b.askKiro());
+    // Starting a program can finish at once on Windows, so it may already be working.
+    const QString first = b.kiro().value("state").toString();
+    QVERIFY2(first == QLatin1String("starting") || first == QLatin1String("working"), qPrintable(first));
+    QVERIFY(b.kiro().value("message").toString().contains(QStringLiteral("Kiro is ")));
+    QTRY_COMPARE_WITH_TIMEOUT(b.pendingImport().value("state").toString(), QStringLiteral("ready"), 30000);
+
+    const QVariantMap k = b.kiro();
+    QCOMPARE(k.value("state").toString(), QStringLiteral("done"));
+    QCOMPARE(k.value("ruleCount").toInt(), 1);
+    QVERIFY(k.value("explanation").toString().contains(QStringLiteral("PDFs in Downloads")));
+    QVERIFY(!k.value("explanation").toString().contains(QStringLiteral("BEGIN RULES")));
+    QVERIFY(seen.contains(QStringLiteral("starting")));
+    QVERIFY(seen.contains(QStringLiteral("working")));
+    QCOMPARE(b.pendingImport().value("matches").toInt(), 1);
+    // The prompt carried the data, and the steering file was put where Kiro starts.
+    QFile log(called);
+    QVERIFY(log.open(QIODevice::ReadOnly));
+    QVERIFY(QString::fromUtf8(log.readAll()).contains(QStringLiteral("stdin-has-data-marker: 1")));
+    QVERIFY(QFileInfo::exists(QFileInfo(db.path()).absolutePath() + QStringLiteral("/kiro-workspace/.kiro/steering/esheep-rules.md")));
+
+    // Kiro only suggested. Nothing is learned and nothing moved until the user approves.
+    QVERIFY(db.patterns().isEmpty());
+    QVERIFY(QFileInfo::exists(loose));
+    b.cancelImport();
+    QVERIFY(db.patterns().isEmpty());
+    QVERIFY(b.askKiro());
+    QTRY_COMPARE_WITH_TIMEOUT(b.pendingImport().value("state").toString(), QStringLiteral("ready"), 30000);
+    QVERIFY(b.approveImport());
+    QCOMPARE(db.patterns().size(), 1);
+    QVERIFY(QFileInfo::exists(loose)); // approving teaches a rule; it does not move files by itself
+}
+
+void BackendTest::kiroFailuresChangeNothing()
+{
+    const QString root = folder(QStringLiteral("kiro-fail"));
+    fstest::write(root + QStringLiteral("/b.pdf"), "pdf");
+    Database db(QStringLiteral("be_kiro_fail"));
+    QVERIFY(db.open(path()));
+    Backend b(&db);
+    QVERIFY(b.addWatchedFolder(root));
+    QVERIFY(waitIdle(b));
+    QVERIFY(b.setSetting(QStringLiteral("keep_local"), false));
+    b.setKiroProgram(QStringLiteral(FAKE_KIRO_PATH));
+
+    struct Case { const char *mode; const char *state; const char *text; };
+    const Case cases[] = {
+        {"login", "failed", "sign in"},
+        {"fail", "failed", "couldn't answer"},
+        {"noblock", "failed", "without a list of rules"},
+        {"badjson", "failed", "form I can read"},
+        {"cutoff", "failed", "cut off"},
+        {"norules", "done", "doesn't have any rules"},
+    };
+    for (const Case &c : cases) {
+        qputenv("FAKE_KIRO_MODE", c.mode);
+        QVERIFY2(b.askKiro(), c.mode);
+        QTRY_VERIFY_WITH_TIMEOUT(!b.kiro().value("state").toString().isEmpty()
+                                     && b.kiro().value("state").toString() != QLatin1String("starting")
+                                     && b.kiro().value("state").toString() != QLatin1String("working"),
+                                 20000);
+        QVERIFY2(b.kiro().value("state").toString() == QLatin1String(c.state), c.mode);
+        QVERIFY2(b.kiro().value("message").toString().contains(QLatin1String(c.text)), c.mode);
+        QCOMPARE(b.pendingImport().value("state").toString(), QStringLiteral("none"));
+        QVERIFY(db.patterns().isEmpty());
+    }
+    // Valid JSON that breaks the importer's rules is refused, with the reasons shown.
+    qputenv("FAKE_KIRO_MODE", "unsafe");
+    QVERIFY(b.askKiro());
+    QTRY_COMPARE_WITH_TIMEOUT(b.pendingImport().value("state").toString(), QStringLiteral("rejected"), 30000);
+    QVERIFY(!b.approveImport());
+    QVERIFY(db.patterns().isEmpty());
 }
 
 QTEST_GUILESS_MAIN(BackendTest)

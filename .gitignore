@@ -24,6 +24,9 @@ secrets/
 # logs (aqtinstall.log, test runs)
 *.log
 
+# release folder and zip made for GitHub Releases (attach the zip there, do not commit it)
+release/
+
 # Kiro handoff output (holds your learned patterns and folder names)
 handoff/
 esheep-handoff/

@@ -246,7 +246,10 @@ def run() -> None:
                        "reason": "A .pdf that is really a .exe", "detail": "It's named like a .pdf.",
                        "severity": "rose", "key": "k"}],
         noticed=["One file caught my eye."],
-        suggestions=[{"text": "Have a look at Security.", "tone": "rose"}],
+        suggestions=[{"text": "Have a look at Security.", "tone": "rose", "page": 4},
+                     {"text": "Free up some room; System lists the big files.", "tone": "rose", "page": 3},
+                     {"text": "Add a folder in the Notebook so I can help.", "tone": "slate", "page": -2},
+                     {"text": "An old suggestion with no place to go.", "tone": "slate"}],
         activitySummary=["Moved 3 files"])
     QTest.qWait(80)
     system = shepard_page(3)
@@ -257,6 +260,26 @@ def run() -> None:
     home = shepard_page(0)
     check("Free space" in home and "One file caught my eye." in home and "Have a look at Security." in home,
           "Home shows status, noticed and suggestions")
+    # "Let me help" on a suggestion goes to the page that deals with it.
+    buttons = finder("shepard", "it.objectName === 'letMeHelpButton'")
+    shown = json.loads(ev("JSON.stringify(" + buttons + ".map(function(b){ return b.visible }))"))
+    check(shown == [True, True, True, False], "Let me help is shown only for suggestions that say where to go (%s)" % shown)
+    for index, page, label in [(0, 4, "Security"), (1, 3, "System")]:
+        ev("shepard.currentIndex = 0")
+        QTest.qWait(80)
+        ev(buttons + "[%d].clicked()" % index)
+        QTest.qWait(80)
+        check(int(ev("shepard.currentIndex")) == page, "Let me help on the %s suggestion opens that page" % label)
+    ev("shepard.currentIndex = 0")
+    ev("notebookOpen = false")
+    ev(buttons + "[2].clicked()")
+    QTest.qWait(150)
+    check(ev("notebookOpen") is True, "Let me help on the folder suggestion opens the Notebook")
+    ev("notebookOpen = false")
+    ev("shepard.currentIndex = 0")
+    ev("shepard.helpWith({ text: 'x', page: 99 })")
+    ev("shepard.helpWith({ text: 'x' })")
+    check(int(ev("shepard.currentIndex")) == 0, "an unknown or missing page changes nothing")
     security = shepard_page(4)
     check("invoice.pdf.exe" in security and "A .pdf that is really a .exe" in security, "Security lists the flag")
     ev(finder("shepard", "it.text === 'Set aside' && it.primary !== undefined && it.visible") + "[0].clicked()")

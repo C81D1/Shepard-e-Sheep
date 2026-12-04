@@ -104,6 +104,9 @@ Window {
     readonly property var learningGraph: app.store ? app.store.learningGraph : ({ nodes: [], edges: [], truncated: false })
     readonly property var pendingImport: app.store ? app.store.pendingImport : ({ state: "none" })
     readonly property string learningMessage: app.store ? app.store.learningMessage : ""
+    // Asking Kiro CLI for sorting rules; see Backend::askKiro.
+    readonly property var kiro: app.store ? app.store.kiro : ({ state: "idle" })
+    readonly property bool kiroBusy: app.kiro.state === "starting" || app.kiro.state === "working"
     // The last keyword search, filled by runSearch().
     property var searchResults: []
     property bool searched: false
@@ -250,6 +253,16 @@ Window {
         app.searched = q.trim().length > 0
     }
     function importRulesFrom(url) { if (app.store) app.store.importRules(url) }
+    // "Let me help" on a Home suggestion: go to the page that deals with it, or open
+    // the Notebook (page -2). Nothing is changed by this click; it only shows the place.
+    signal notebookRequested()
+    function helpWith(suggestion) {
+        if (!suggestion || suggestion.page === undefined) return
+        if (suggestion.page === -2) { app.notebookRequested(); return }
+        if (suggestion.page >= 0 && suggestion.page < app.navModel.length) app.currentIndex = suggestion.page
+    }
+    function askKiro() { if (app.store) app.store.askKiro() }
+    function cancelKiro() { if (app.store) app.store.cancelKiro() }
     function approveImport() { if (app.store) app.store.approveImport() }
     function cancelImport() { if (app.store) app.store.cancelImport() }
     // The handoff preview is plain text from the backend; it is only shown.
@@ -857,8 +870,10 @@ Window {
                                             PaperButton {
                                                 anchors.right: parent.right
                                                 anchors.verticalCenter: parent.verticalCenter
+                                                objectName: "letMeHelpButton"
                                                 text: "Let me help"
-                                                onClicked: {}
+                                                visible: sgRow.modelData.page !== undefined
+                                                onClicked: app.helpWith(sgRow.modelData)
                                             }
                                         }
                                     }
@@ -1457,6 +1472,94 @@ Window {
                                 content: Column {
                                     width: parent.width
                                     spacing: 8
+                                    // ---- Let Kiro suggest the rules ----
+                                    Item {
+                                        id: kiroRow
+                                        width: parent.width
+                                        height: 30
+                                        Text {
+                                            anchors.left: parent.left
+                                            anchors.right: kiroButtons.left
+                                            anchors.rightMargin: 8
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: "Kiro can suggest rules from what I've learned. You approve them first."
+                                            textFormat: Text.PlainText
+                                            font.family: Theme.fontBody
+                                            font.pixelSize: 12
+                                            color: Theme.inkSoft
+                                            elide: Text.ElideRight
+                                        }
+                                        Row {
+                                            id: kiroButtons
+                                            anchors.right: parent.right
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            spacing: 6
+                                            PaperButton {
+                                                objectName: "askKiroButton"
+                                                text: app.kiroBusy ? "Stop" : "Ask Kiro"
+                                                primary: !app.kiroBusy
+                                                enabled: app.pendingImport.state !== "checking"
+                                                onClicked: app.kiroBusy ? app.cancelKiro() : app.askKiro()
+                                            }
+                                        }
+                                    }
+                                    Text {
+                                        objectName: "kiroStatus"
+                                        width: parent.width
+                                        visible: app.kiro.state !== "idle" && app.kiro.state !== "notInstalled"
+                                                 && (app.kiro.message || "").length > 0
+                                        text: app.kiro.message || ""
+                                        textFormat: Text.PlainText
+                                        font.family: Theme.fontBody
+                                        font.pixelSize: 12
+                                        color: (app.kiro.state === "failed" || app.kiro.state === "blocked") ? Theme.rose : Theme.ink
+                                        wrapMode: Text.WordWrap
+                                    }
+                                    // Kiro is not installed: say how to get it.
+                                    Column {
+                                        objectName: "kiroInstall"
+                                        width: parent.width
+                                        visible: app.kiro.state === "notInstalled"
+                                        spacing: 6
+                                        Text {
+                                            width: parent.width
+                                            text: app.kiro.state === "notInstalled" ? (app.kiro.message || "") : ""
+                                            textFormat: Text.PlainText
+                                            font.family: Theme.fontBody
+                                            font.pixelSize: 12
+                                            color: Theme.ink
+                                            wrapMode: Text.WordWrap
+                                        }
+                                        TextEdit {
+                                            id: kiroCommand
+                                            visible: false
+                                            text: app.kiro.installCommand || ""
+                                        }
+                                        Row {
+                                            spacing: 6
+                                            PaperButton {
+                                                objectName: "copyInstallButton"
+                                                text: "Copy the install line"
+                                                primary: true
+                                                onClicked: { kiroCommand.selectAll(); kiroCommand.copy(); kiroCommand.deselect() }
+                                            }
+                                            PaperButton {
+                                                text: "Open Kiro's download page"
+                                                onClicked: Qt.openUrlExternally(app.kiro.installPage)
+                                            }
+                                        }
+                                    }
+                                    Text {
+                                        objectName: "kiroExplanation"
+                                        width: parent.width
+                                        visible: (app.kiro.explanation || "").length > 0
+                                        text: "What Kiro said:\n" + (app.kiro.explanation || "")
+                                        textFormat: Text.PlainText
+                                        font.family: Theme.fontBody
+                                        font.pixelSize: 12
+                                        color: Theme.ink
+                                        wrapMode: Text.WordWrap
+                                    }
 
                                     Item {
                                         width: parent.width
@@ -1467,7 +1570,7 @@ Window {
                                             anchors.right: importButton.left
                                             anchors.rightMargin: 8
                                             anchors.verticalCenter: parent.verticalCenter
-                                            text: "A JSON file of rules. I check it, try it in a practice folder, then ask you."
+                                            text: "Or choose a rules file you already have. I check it, try it first, then ask you."
                                             font.family: Theme.fontBody
                                             font.pixelSize: 12
                                             color: Theme.inkSoft
@@ -2935,7 +3038,7 @@ Window {
 
                                     StitchedSlider {
                                         width: parent.width
-                                        stops: ["Smol", "Cosy", "Big"]
+                                        stops: ["Small", "Cosy", "Big"]
                                         currentIndex: app.settingValue("character_size", 1)
                                         onSelected: (index) => app.putSetting("character_size", index)
                                     }

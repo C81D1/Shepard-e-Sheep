@@ -395,6 +395,12 @@ thread. Cases for a live watcher are in §10 and are marked `Future`._
 | HAN-012 | Documents cover the data | List every JSON field, setting key, level, verdict and gap kind. | Each is named in GUIDE.md or GLOSSARY.md. | P0 | `tst_handoffdocs` |
 
 | HAN-013 | Write the folder | Write the bundle twice into a new folder. | Five files; second run replaces them and leaves other files. | P1 | `tst_handoffdocs` |
+| KIR-001 | Blocked by privacy setting | Press Ask Kiro with "Keep everything on this machine" on. | Refused with the reason; Kiro is never started. | P0 | `tst_backend` |
+| KIR-002 | Kiro not installed | Press Ask Kiro with no `kiro-cli`. | Install steps with the PowerShell line and the download page. | P0 | `tst_kirorunner`, `tst_backend`, `kiro_check.py` |
+| KIR-003 | Headless, no tools | Start a run. | Arguments are `chat --v3 --no-interactive`; no trust flag; prompt on stdin. | P0 | `tst_kirorunner` |
+| KIR-004 | Rules need approval | Kiro answers with rules. | Rules are checked and practised; nothing is learned or moved until Approve. | P0 | `tst_backend` |
+| KIR-005 | Bad answers | Signed-out, failed, empty, cut-off, bad JSON, unsafe rules, slow. | A plain message each; nothing learned; slow runs are stopped. | P0 | `tst_kirorunner`, `tst_backend` |
+| KIR-006 | Plain-text display | Kiro replies with HTML. | Shown as typed, never as markup. | P0 | `kiro_check.py` |
 
 ---
 

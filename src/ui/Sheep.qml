@@ -1083,6 +1083,7 @@ Window {
         charm: window.charm
         store: window.store
         onCharmPicked: (level) => window.setCharm(level)
+        onNotebookRequested: window.openNotebook()
     }
 
     // One animation drives both axes so the sheep can walk in any direction.

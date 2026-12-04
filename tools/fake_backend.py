@@ -38,6 +38,7 @@ class FakeBackend(QObject):
             "activitySummary": [], "gapLog": [], "looseFiles": [], "startupApps": [],
         }
         self.import_state = {"state": "none"}
+        self.kiro_state = {"state": "idle"}
         self.learning_message = ""
         self.search_hits = []
         self.handoff_text = ""
@@ -204,6 +205,21 @@ class FakeBackend(QObject):
     pendingImport = Property("QVariantMap", lambda self: self.import_state, notify=importChanged)
     learningMessage = Property(str, lambda self: self.learning_message, notify=importChanged)
 
+    kiroChanged = Signal()
+    kiro = Property("QVariantMap", lambda self: self.kiro_state, notify=kiroChanged)
+
+    def set_kiro(self, state: dict) -> None:
+        self.kiro_state = dict(state)
+        self.kiroChanged.emit()
+
+    @Slot(result=bool)
+    def askKiro(self) -> bool:
+        self.calls.append(("askKiro",))
+        return True
+
+    @Slot()
+    def cancelKiro(self) -> None:
+        self.calls.append(("cancelKiro",))
     def set_import(self, state: dict, message: str = "") -> None:
         self.import_state = state
         self.learning_message = message

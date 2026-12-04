@@ -3,7 +3,9 @@
 #include "core/BackgroundService.h"
 #include "core/FileWorker.h"
 #include "core/Handoff.h"
+#include "core/HandoffDocs.h"
 #include "core/HelpOptions.h"
+#include "core/KiroRunner.h"
 #include "core/UiSettings.h"
 #include "filesystem/FileScanner.h"
 #include "core/ViewModels.h"
@@ -18,6 +20,9 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QDebug>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimer>
@@ -35,6 +40,9 @@ Backend::Backend(esheep::Database *database, QObject *parent)
     , m_level(PermissionPolicy::load(database))
     , m_settings(UiSettings::load(database))
 {
+    m_kiro = new esheep::KiroRunner(this);
+    connect(m_kiro, &esheep::KiroRunner::stateChanged, this, &Backend::onKiroStateChanged);
+    connect(m_kiro, &esheep::KiroRunner::finished, this, &Backend::onKiroFinished);
     refresh();
     startFileWorker();
     // A fresh look every ten minutes (folders, storage, startup, security).
@@ -562,6 +570,15 @@ QVariantList Backend::helpOptions() const
 
 // ---- Home -----------------------------------------------------------------------
 
+namespace {
+// Where "Let me help" on a Home suggestion goes: a Shepard page (the same
+// numbers as the left-hand list), or the Notebook window.
+constexpr int suggestionPageFiles = 2;
+constexpr int suggestionPageSystem = 3;
+constexpr int suggestionPageSecurity = 4;
+constexpr int suggestionPageSettings = 6;
+constexpr int suggestionPageNotebook = -2;
+} // namespace
 void Backend::updateHome()
 {
     const auto plural = [](qsizetype n, const QString &one, const QString &many) {
@@ -573,12 +590,14 @@ void Backend::updateHome()
         m_noticed << plural(m_flaggedItems.size(), QStringLiteral("One file caught my eye."),
                             QStringLiteral("%1 files caught my eye."));
         m_suggestions << QVariantMap{{QStringLiteral("text"), QStringLiteral("Have a look at Security.")},
-                                     {QStringLiteral("tone"), QStringLiteral("rose")}};
+                                     {QStringLiteral("tone"), QStringLiteral("rose")},
+                                     {QStringLiteral("page"), suggestionPageSecurity}};
     }
     if (m_lowSpace) {
         m_noticed << QStringLiteral("A drive is nearly full.");
         m_suggestions << QVariantMap{{QStringLiteral("text"), QStringLiteral("Free up some room; System lists the big files.")},
-                                     {QStringLiteral("tone"), QStringLiteral("rose")}};
+                                     {QStringLiteral("tone"), QStringLiteral("rose")},
+                                     {QStringLiteral("page"), suggestionPageSystem}};
     }
     if (!m_toTidy.isEmpty()) {
         m_noticed << plural(m_toTidy.size(), QStringLiteral("One group of files looks ready to tidy."),
@@ -587,13 +606,16 @@ void Backend::updateHome()
         m_suggestions << QVariantMap{
             {QStringLiteral("text"), canMove ? QStringLiteral("Tidy what's waiting in Files.")
                                              : QStringLiteral("Raise my collar to Approve so I can tidy for you.")},
-            {QStringLiteral("tone"), QStringLiteral("pasture")}};
+            {QStringLiteral("tone"), QStringLiteral("pasture")},
+            // Raising the collar happens on the Settings page.
+            {QStringLiteral("page"), canMove ? suggestionPageFiles : suggestionPageSettings}};
     }
     if (!m_looseFiles.isEmpty()) {
         m_noticed << plural(m_looseFiles.size(), QStringLiteral("One loose file I don't have a home for yet."),
                             QStringLiteral("%1 loose files I don't have homes for yet."));
         m_suggestions << QVariantMap{{QStringLiteral("text"), QStringLiteral("Show me where a loose file goes (Files).")},
-                                     {QStringLiteral("tone"), QStringLiteral("wheat")}};
+                                     {QStringLiteral("tone"), QStringLiteral("wheat")},
+                                     {QStringLiteral("page"), suggestionPageFiles}};
     }
     const int dups = int(duplicates().size());
     if (dups > 0) {
@@ -601,7 +623,8 @@ void Backend::updateHome()
     }
     if (folders().isEmpty()) {
         m_suggestions << QVariantMap{{QStringLiteral("text"), QStringLiteral("Add a folder in the Notebook so I can help.")},
-                                     {QStringLiteral("tone"), QStringLiteral("slate")}};
+                                     {QStringLiteral("tone"), QStringLiteral("slate")},
+                                     {QStringLiteral("page"), suggestionPageNotebook}};
     }
 }
 
@@ -699,6 +722,20 @@ void Backend::onImportChecked(const QVariantMap &result)
                                  .arg(result.value(QStringLiteral("matches")).toInt())
                            : QStringLiteral("I didn't learn those rules; see the problems listed.");
     emit importChanged();
+    if (m_importFromKiro) {
+        m_importFromKiro = false;
+        const QString explanation = m_kiroInfo.value(QStringLiteral("explanation")).toString();
+        const int count = m_kiroInfo.value(QStringLiteral("ruleCount")).toInt();
+        if (ok) {
+            setKiro(QStringLiteral("done"),
+                    QStringLiteral("Kiro suggested %1 rule(s) and they passed practice. Approve them below if you like them.").arg(count),
+                    explanation, count);
+        } else {
+            setKiro(QStringLiteral("failed"),
+                    QStringLiteral("Kiro's rules didn't pass my safety checks, so I didn't use them. The reasons are listed below."),
+                    explanation, 0);
+        }
+    }
     refresh(); // a rejected import is noted in the gap log
     say(ok ? QStringLiteral("Those rules look sensible. Approve them?") : QStringLiteral("Those rules didn't check out."),
         ok ? QStringLiteral("curious") : QStringLiteral("concerned"));
@@ -734,6 +771,113 @@ void Backend::cancelImport()
     m_pendingImport = QVariantMap{{QStringLiteral("state"), QStringLiteral("none")}};
     m_learningMessage.clear();
     emit importChanged();
+}
+
+void Backend::setKiro(const QString &state, const QString &message, const QString &explanation, int ruleCount)
+{
+    m_kiroInfo = QVariantMap{
+        {QStringLiteral("state"), state},
+        {QStringLiteral("message"), message},
+        {QStringLiteral("explanation"), explanation},
+        {QStringLiteral("ruleCount"), ruleCount},
+        {QStringLiteral("installCommand"), esheep::KiroRunner::installCommand()},
+        {QStringLiteral("installPage"), esheep::KiroRunner::installPage()},
+    };
+    emit kiroChanged();
+}
+
+void Backend::setKiroProgram(const QString &path)
+{
+    m_kiro->setProgram(path);
+}
+
+bool Backend::askKiro()
+{
+    if (m_kiro->running()) {
+        return false;
+    }
+    if (!databaseReady()) {
+        setKiro(QStringLiteral("blocked"), QStringLiteral("I can't read my notes right now, so I have nothing to show Kiro."));
+        return false;
+    }
+    // Kiro is an online service, so this is the one place my notes leave the
+    // computer. The user's privacy choice decides.
+    if (m_settings.value(QStringLiteral("keep_local"), true).toBool()) {
+        setKiro(QStringLiteral("blocked"),
+                QStringLiteral("\"Keep everything on this machine\" is on, so I won't send my notes to Kiro. "
+                               "Turn it off in Settings, under Privacy, if you want Kiro's help."));
+        return false;
+    }
+    const QString folder = QDir(QFileInfo(m_database->path()).absolutePath()).filePath(QStringLiteral("kiro-workspace"));
+    if (!esheep::HandoffDocs::writeWorkspace(folder)) {
+        setKiro(QStringLiteral("failed"), QStringLiteral("I couldn't get a folder ready for Kiro."));
+        return false;
+    }
+    const QString prompt = esheep::HandoffDocs::rulesPrompt(m_database, m_level, m_settings);
+    say(QStringLiteral("Kiro is opening now."), QStringLiteral("info"));
+    return m_kiro->ask(prompt, folder);
+}
+
+void Backend::cancelKiro()
+{
+    m_kiro->cancel();
+}
+
+void Backend::onKiroStateChanged()
+{
+    using S = esheep::KiroRunner::State;
+    switch (m_kiro->state()) {
+    case S::Idle:
+        setKiro(QStringLiteral("idle"), QString());
+        break;
+    case S::Starting:
+        setKiro(QStringLiteral("starting"), m_kiro->message());
+        break;
+    case S::Working:
+        setKiro(QStringLiteral("working"), m_kiro->message());
+        break;
+    case S::NotInstalled:
+        setKiro(QStringLiteral("notInstalled"), m_kiro->message());
+        break;
+    case S::Failed:
+        setKiro(QStringLiteral("failed"), m_kiro->message());
+        break;
+    case S::Done:
+        break; // onKiroFinished decides what to say
+    }
+}
+
+void Backend::onKiroFinished(bool ok)
+{
+    if (!ok) {
+        return; // the state change already told the user why
+    }
+    const esheep::KiroRunner::Reply reply = esheep::KiroRunner::parseReply(m_kiro->output());
+    if (!reply.hasRules) {
+        if (!reply.problem.isEmpty()) {
+            setKiro(QStringLiteral("failed"), reply.problem, reply.explanation);
+        } else {
+            setKiro(QStringLiteral("done"), QStringLiteral("Kiro doesn't have any rules to suggest yet. "
+                                                          "Use me for a while and ask again."),
+                    reply.explanation, 0);
+        }
+        return;
+    }
+    // Kiro's rules are only a file. They get the same checks, practice run and
+    // approval as any rules file; nothing is learned until the user approves.
+    const QString folder = QFileInfo(m_database->path()).absolutePath();
+    const QString path = QDir(folder).filePath(QStringLiteral("kiro-rules.json"));
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly) || file.write(reply.rulesJson) < 0 || !file.commit()) {
+        setKiro(QStringLiteral("failed"), QStringLiteral("Kiro answered, but I couldn't save its rules to check them."),
+                reply.explanation);
+        return;
+    }
+    const int count = QJsonDocument::fromJson(reply.rulesJson).object().value(QStringLiteral("rules")).toArray().size();
+    setKiro(QStringLiteral("done"),
+            QStringLiteral("Kiro suggested %1 rule(s). I'm trying them out in a practice folder first.").arg(count),
+            reply.explanation, count);
+    m_importFromKiro = importRules(path);
 }
 
 QString Backend::handoffText() const
